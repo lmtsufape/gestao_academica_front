@@ -1,5 +1,6 @@
 "use client";
 
+import { rotaInicial } from "@/utils/permissoesRotas";
 import { useAuth } from "@/components/AuthProvider/AuthProvider";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, FormEvent } from "react";
@@ -10,7 +11,7 @@ import Modal from "@/components/Modal/Modal";
 
 export default function Login() {
   const router = useRouter();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, session } = useAuth();
 
   const [errorMessage, setErrorMessage] = useState("");
   const [remember, setRemember] = useState(false);
@@ -22,13 +23,15 @@ export default function Login() {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (isAuthenticated) router.push("/home");
+    if (isAuthenticated) {
+      router.push(rotaInicial(session?.roles));
+    }
     const emails = JSON.parse(localStorage.getItem("sgu_saved_emails") || "[]");
     setSavedEmails(emails);
     if (emails.length === 0) {
       setShowLoginForm(true);
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, session, router]);
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
@@ -97,8 +100,8 @@ export default function Login() {
         closeButton: true,
         hideProgressBar: false,
       });
-
-      router.push("/home");
+      // O redirecionamento (admin → /home, demais → /prae) é feito no useEffect
+      // assim que a sessão com os papéis do usuário é carregada.
     } catch (error: any) {
       console.error("Erro ao fazer o login:", error);
 

@@ -31,11 +31,13 @@ const estrutura: any = {
 
     ],
     colunas: [ //colunas da tabela
-      { nome: "Nome", chave: "agendamento.estudante.aluno", tipo: "texto", selectOptions: null, sort: false, pesquisar: true },
+      { nome: "Estudante", chave: "agendamento.estudante.nome", tipo: "texto", selectOptions: null, sort: false, pesquisar: true },
+      { nome: "Curso", chave: "agendamento.estudante.curso.nome", tipo: "texto", selectOptions: null, sort: false, pesquisar: false },
       { nome: "Tipo de Atendimento", chave: "tipoAtendimento", tipo: "texto", selectOptions: null, sort: false, pesquisar: true }, //nome(string),chave(string),tipo(text,select),selectOpcoes([{chave:string, valor:string}]),pesquisar(booleano)
       { nome: "Dia do Atendimento", chave: "agendamento.data", tipo: "texto", selectOptions: null, sort: false, pesquisar: true }, //nome(string),chave(string),tipo(text,select),selectOpcoes([{chave:string, valor:string}]),pesquisar(booleano)
       { nome: "Horário", chave: "agendamento.vaga.horaInicio", tipo: "texto", selectOptions: null, sort: false, pesquisar: false },
       { nome: "Data do Cancelamento", chave: "dataCancelamento", tipo: "texto", selectOptions: null, sort: false, pesquisar: false },
+      { nome: "Motivo", chave: "motivo", tipo: "texto", selectOptions: null, sort: false, pesquisar: false },
     ],
     acoes_dropdown: [ //botão de acoes de cada registro
       { nome: 'Deletar', chave: 'deletar' },
@@ -78,7 +80,7 @@ const PageLista = () => {
     try {
       let body = {
         metodo: 'get',
-        uri: '/prae/' + estrutura.uri,
+        uri: '/' + estrutura.uri,
         //+ '/page',
         params: params != null ? params : { size: 10, page: 0 },
         data: {}
@@ -91,7 +93,13 @@ const PageLista = () => {
         toast(response.data.error.message, { position: "bottom-left" });
       } else {
         if (response && response.data) {
-          setDados(response.data);
+          setDados({
+            ...response.data,
+            content: (response.data.content ?? []).map((item: any) => ({
+              ...item,
+              motivo: item.motivo || "Não informado",
+            })),
+          });
         }
       }
     } catch (error) {
@@ -135,7 +143,7 @@ const PageLista = () => {
       try {
         const body = {
           metodo: 'post',
-          uri: '/prae/' + estrutura.uri + '/' + item.id + '/cancelar',
+          uri: '/' + estrutura.uri + '/' + item.id + '/cancelar',
           params: {},
           data: {}
         };

@@ -9,6 +9,7 @@ import { toast } from 'react-toastify';
 import { generica } from '@/utils/api';
 import Swal from 'sweetalert2';
 import { useAuthService } from "@/app/authentication/auth.hook";
+import { rotaInicial } from "@/utils/permissoesRotas";
 
 const PagePerfil = () => {
   const { id } = useParams();
@@ -19,6 +20,14 @@ const PagePerfil = () => {
   const [editando, setEditando] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const auth = useAuthService();
+
+  const rotaInicio = rotaInicial(auth.roles);
+
+  // Volta para a página de onde o perfil foi aberto; sem histórico (link direto), vai para o início
+  const voltar = () => {
+    if (window.history.length > 1) router.back();
+    else router.push(rotaInicio);
+  };
 
   const getOptions = (lista: any[], selecionado: any) => {
     if (!Array.isArray(lista) || lista.length === 0) return [];
@@ -50,7 +59,7 @@ const PagePerfil = () => {
 
       const baseResponse = await generica({
         metodo: "get",
-        uri: "/auth/usuario/current",
+        uri: "/usuario/current",
         data: {}
       });
 
@@ -127,7 +136,7 @@ const PagePerfil = () => {
     cabecalho: {
       titulo: "Perfil",
       migalha: [
-        { nome: 'Home', link: '/home' },
+        { nome: 'Home', link: rotaInicio },
         { nome: 'Perfil', link: '/conta/perfil' },
       ]
     },
@@ -237,7 +246,7 @@ const PagePerfil = () => {
         await salvarRegistro(valor);
         break;
       case "voltar":
-        router.push("/home");
+        voltar();
         break;
       case "editar":
         setEditando(true);
@@ -253,18 +262,17 @@ const PagePerfil = () => {
 
   const pesquisarUsuario = async (base: any) => {
     let merged = base;
-    let tipo = "";
-    let userId = base.id;
-    if (auth.isProfessor()) tipo = "professor";
-    else if (auth.isTecnico()) tipo = "tecnico";
-    else if (auth.isGestor()) tipo = "gestor";
-    else if (auth.isAluno()) { tipo = "aluno"; userId = "current"; };
+    // Perfil específico de acordo com o papel real no backend
+    let uri: string | null = null;
+    if (auth.isEstudante()) uri = "/estudantes/current";
+    else if (auth.isProfissional()) uri = "/profissional/current";
+    else if (auth.isGestor()) uri = `/gestor/${base.id}`;
+    if (!uri) return merged; // administrador não tem perfil específico
     const response = await generica({
       metodo: "get",
-      uri: `/auth/${tipo}/${userId}`,
+      uri,
       data: {}
     });
-    console.log("aqui", tipo, userId);
     if (response?.data && !response.data.errors) {
       merged = {
         ...base,
@@ -300,7 +308,7 @@ const PagePerfil = () => {
 
       const response = await generica({
         metodo: "patch",
-        uri: `/auth/usuario`,
+        uri: `/usuario`,
         data: payload,
       });
 

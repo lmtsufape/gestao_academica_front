@@ -3,33 +3,52 @@ import withAuthorization from "@/components/AuthProvider/withAuthorization";
 import Cadastro from "@/components/Cadastro/Estrutura";
 import Cabecalho from "@/components/Layout/Interno/Cabecalho";
 import aplicarMascara from "@/utils/mascaras";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 import { generica } from "@/utils/api";
-import TabelaEstudantes from "@/components/Tabela/Estudantes/TabelaEstudante";
+import { PessoaSelecionada, TabelaSelecaoPessoa } from "@/components/SelecaoPessoa/SelecaoPessoa";
 import { set } from "zod";
 import Tabela from "@/components/Tabela/Estrutura";
 import { PagamentosBeneficio } from "@/types/pagamentoBeneficio.interface";
 import { all } from "axios";
 import Modal from "@/components/Modal/Modal"; // Adicione este import se tiver um componente Modal
 
+const informacoesEstudante = (estudante: any) => {
+  const banco = estudante?.dadosBancarios;
+  return [
+    { rotulo: "Matrícula", valor: estudante?.matricula },
+    { rotulo: "Curso", valor: estudante?.curso?.nome },
+    { rotulo: "E-mail", valor: estudante?.email },
+    { rotulo: "Telefone", valor: estudante?.telefone ? aplicarMascara(estudante.telefone, "celular") : null },
+    {
+      rotulo: "Renda per capita",
+      valor: estudante?.rendaPercapta != null ? aplicarMascara(estudante.rendaPercapta, "valor") : null,
+    },
+    {
+      rotulo: "Dados bancários",
+      valor: banco ? [banco.banco, `Ag. ${banco.agencia}`, `Conta ${banco.conta}`].filter(Boolean).join(" · ") : null,
+    },
+  ];
+};
+
 const cadastro = () => {
   const router = useRouter();
   const { id } = useParams();
+  // Aberto a partir da lista de Benefícios Inativos (cobre inativações sem motivo registrado)
+  const abertoComoInativo = useSearchParams().get("inativo") === "true";
   const [dadosPreenchidos, setDadosPreenchidos] = useState<any>({});
   const [tipoBeneficioSelecionado, setTipoBeneficioSelecionado] = useState<any | null>(null);
-  const [estudanteSelecionado, setEstudanteSelecionado] = useState<Object | null>(null);
-  const [estudantes, setEstudantes] = useState<any>({ content: [] });
+  const [estudanteSelecionado, setEstudanteSelecionado] = useState<any>(null);
   const [tipoBeneficio, setTipoBeneficio] = useState<any[]>([]);
   const [pagamentosEfetuados, setPagamentosEfetuados] = useState<PagamentosBeneficio[]>([]);
   const [showCancelModal, setShowCancelModal] = useState(false); // Estado para controlar o modal de cancelamento
+  const [beneficioInativo, setBeneficioInativo] = useState(abertoComoInativo); // Benefício já encerrado/cancelado não pode ser cancelado de novo
   const [cancelamentoData, setCancelamentoData] = useState({
     parecerTermino: "",
     motivoEncerramento: ""
   });
-  const acoesEstudante: Array<Object> = [{ nome: "Selecionar", chave: "selecionarEstudante" }];
 
   const motivosEncerramentoOptions = [
     { chave: "CONCLUSAO_CURSO", valor: "Conclusão do curso" },
@@ -42,7 +61,15 @@ const cadastro = () => {
     { chave: "OUTRO", valor: "Outro" },
   ];
 
+  // Rótulos para exibição (inclui CONCLUSAO_BENEFICIO, registrado automaticamente no vencimento)
+  const rotulosMotivoEncerramento: Record<string, string> = {
+    CONCLUSAO_BENEFICIO: "Conclusão do benefício",
+    ...Object.fromEntries(motivosEncerramentoOptions.map((m) => [m.chave, m.valor])),
+  };
+
   const isEditMode = id && id !== "criar";
+  // Benefício inativo é aberto apenas para visualização
+  const somenteVisualizacao = isEditMode && beneficioInativo;
 
   useEffect(() => {
     setTipoBeneficioSelecionado(
@@ -73,22 +100,11 @@ const cadastro = () => {
     }
   }, []);
 
-  useEffect(() => {
-    if (dadosPreenchidos.motivoEncerramento) {
-      Swal.fire({
-        icon: "warning",
-        title: "Encerramento do benefício",
-        text: "Ao definir um motivo de encerramento, o benefício será finalizado.",
-        confirmButtonColor: "#972E3F",
-      });
-    }
-  }, [dadosPreenchidos.motivoEncerramento]);
-
   const getOptions = (lista: any[], selecionado: any) => {
     if (!Array.isArray(lista)) return [];
     const options = lista.map((item) => ({
       chave: item.id,
-      valor: item.nome || item.descricao || item.tipo || item.aluno.nome,
+      valor: item.nome || item.tipo || item.descricao, 
     }));
     return options;
   };
@@ -96,37 +112,23 @@ const cadastro = () => {
   const estrutura: any = {
     uri: "beneficio",
     cabecalho: {
-      titulo: isEditMode ? "Editar Beneficiário" : "Registrar Beneficiário",
+      titulo: somenteVisualizacao
+        ? "Visualizar Benefício Inativo"
+        : isEditMode ? "Editar Beneficiário" : "Registrar Beneficiário",
       migalha: [
         { nome: "Home", link: "/home" },
         { nome: "Prae", link: "/prae" },
-        { nome: "Beneficiários", link: "/prae/beneficio/beneficios" },
+        somenteVisualizacao
+          ? { nome: "Benefícios Inativos", link: "/prae/beneficios/beneficios-inativos" }
+          : { nome: "Beneficiários", link: "/prae/beneficios/beneficios" },
         {
-          nome: isEditMode ? "Editar" : "Criar",
-          link: `/prae/beneficio/beneficios/${isEditMode ? id : "criar"}`,
+          nome: somenteVisualizacao ? "Visualizar" : isEditMode ? "Editar" : "Criar",
+          link: `/prae/beneficios/beneficios/${isEditMode ? id : "criar"}`,
         },
       ],
     },
     cadastro: {
       campos: [
-        {
-          line: 1,
-          colSpan: "md:col-span-3",
-          nome: "Aluno",
-          chave: "estudante",
-          tipo: "text",
-          bloqueado: true,
-          visivel: estudanteSelecionado,
-          obrigatorio: true,
-        },
-        {
-          line: 1,
-          colSpan: "md:col-span-1",
-          nome: "Remover Estudante",
-          tipo: "button",
-          funcao: "desselecionarEstudante",
-          visivel: !isEditMode && estudanteSelecionado, 
-        },
         {
           chave: "estudanteId",
           tipo: "number",
@@ -165,6 +167,7 @@ const cadastro = () => {
           tipo: "date",
           mensagem: "Digite",
           obrigatorio: true,
+          bloqueado: somenteVisualizacao,
         },
         {
           line: 3,
@@ -174,6 +177,7 @@ const cadastro = () => {
           tipo: "date",
           mensagem: "Digite",
           obrigatorio: true,
+          bloqueado: somenteVisualizacao,
         },
         {
           line: 4,
@@ -192,17 +196,37 @@ const cadastro = () => {
           nome: "Cancelar Benefício",
           tipo: "button",
           funcao: "abrirModalCancelamento",
-          visivel: isEditMode,
+          visivel: isEditMode && !beneficioInativo,
         },
-      ],
-      acoes: [
-        { nome: "Cancelar", chave: "voltar", tipo: "botao" },
         {
-          nome: isEditMode ? "Salvar" : "Cadastrar",
-          chave: "salvar",
-          tipo: "submit",
+          line: 5,
+          colSpan: "md:col-span-1",
+          nome: "Motivo do Encerramento",
+          chave: "motivoEncerramentoDescricao",
+          tipo: "text",
+          bloqueado: true,
+          visivel: somenteVisualizacao,
+        },
+        {
+          line: 6,
+          colSpan: "md:col-span-2",
+          nome: "Parecer de Término",
+          chave: "parecerTermino",
+          tipo: "textarea",
+          bloqueado: true,
+          visivel: somenteVisualizacao,
         },
       ],
+      acoes: somenteVisualizacao
+        ? [{ nome: "Voltar", chave: "voltar", tipo: "botao" }]
+        : [
+          { nome: "Cancelar", chave: "voltar", tipo: "botao" },
+          {
+            nome: isEditMode ? "Salvar" : "Cadastrar",
+            chave: "salvar",
+            tipo: "submit",
+          },
+        ],
     },
     tabela: {
       configuracoes: {
@@ -214,7 +238,7 @@ const cadastro = () => {
       colunas: [
         {
           nome: "CPF",
-          chave: "beneficio.estudantes.aluno.cpf",
+          chave: "beneficio.estudantes.cpf",
           tipo: "texto",
           selectOptions: null,
           sort: false,
@@ -294,9 +318,6 @@ const cadastro = () => {
         editarRegistro(valor);
         break;
       case "pesquisar":
-        if (!isEditMode) {
-          pesquisarEstudantes(valor);
-        }
         pesquisarTipoBeneficio();
         break;
       case "selecionarEstudante":
@@ -304,7 +325,6 @@ const cadastro = () => {
         setDadosPreenchidos((prev: any) => ({
           ...prev,
           estudanteId: valor.id,
-          estudante: `${valor.aluno.nome} (${valor.aluno.cpf})`,
         }));
         break;
       case "desselecionarEstudante":
@@ -312,7 +332,6 @@ const cadastro = () => {
         setDadosPreenchidos((prev: any) => ({
           ...prev,
           estudanteId: null,
-          estudante: "",
         }));
         break;
       case "abrirModalCancelamento":
@@ -425,37 +444,14 @@ const cadastro = () => {
   }
 
   const voltarRegistro = () => {
-    router.push("/prae/beneficios/beneficios");
-  };
-
-  const pesquisarEstudantes = async (params = null) => {
-    try {
-      let body = {
-        metodo: "get",
-        uri: "/prae/estudantes",
-        params: params != null ? params : { size: 10, page: 0 },
-        data: {},
-      };
-      const response = await generica(body);
-      if (response && response.data.errors != undefined) {
-        toast("Erro. Tente novamente!", { position: "bottom-left" });
-      } else if (response && response.data.error != undefined) {
-        toast(response.data.error.message, { position: "bottom-left" });
-      } else {
-        if (response && response.data) {
-          setEstudantes(response.data);
-        }
-      }
-    } catch (error) {
-      console.error("Erro ao carregar registros:", error);
-    }
+    router.push(somenteVisualizacao ? "/prae/beneficios/beneficios-inativos" : "/prae/beneficios/beneficios");
   };
 
   const pesquisarEstudante = async (estudanteId: any) => {
     try {
       let body = {
         metodo: "get",
-        uri: `/prae/estudantes/${estudanteId}`,
+        uri: `/estudantes/${estudanteId}`,
         data: {},
       };
 
@@ -466,7 +462,6 @@ const cadastro = () => {
         toast(response.data.error.message, { position: "bottom-left" });
       } else {
         if (response && response.data) {
-          setEstudantes({ content: [response.data] });
           chamarFuncao("selecionarEstudante", response.data);
         }
       }
@@ -482,7 +477,7 @@ const cadastro = () => {
     try {
       const response = await generica({
         metodo: "get",
-        uri: `/prae/pagamento/beneficio/${beneficioId}`,
+        uri: `/pagamento/beneficio/${beneficioId}`,
         data: {},
       });
 
@@ -494,7 +489,7 @@ const cadastro = () => {
         const filteredData = response?.data
           .filter(
             (data: PagamentosBeneficio) =>
-              data?.beneficio?.estudantes?.aluno?.id === estudanteId &&
+              data?.beneficio?.estudantes?.id === estudanteId &&
               data?.beneficio?.tipoBeneficio?.id === Number(beneficioId)
           )
           .map((item: PagamentosBeneficio) => ({
@@ -522,7 +517,7 @@ const cadastro = () => {
     try {
       let body = {
         metodo: "get",
-        uri: "/prae/tipo-beneficio",
+        uri: "/tipo-beneficio",
         params: params != null ? params : { size: 200, page: 0 },
         data: {},
       };
@@ -542,6 +537,10 @@ const cadastro = () => {
   };
 
   const salvarRegistro = async (item: any) => {
+    if (somenteVisualizacao) {
+      toast.info("Benefício inativo não pode ser editado.", { position: "top-left" });
+      return;
+    }
     const dataToSend = buildFormData();
     if (!dataToSend) {
       return;
@@ -550,7 +549,7 @@ const cadastro = () => {
       const body = {
         metodo: `${isEditMode ? "patch" : "post"}`,
         uri:
-          "/prae/" + `${isEditMode ? estrutura.uri + "/" + id : estrutura.uri}`,
+          "/" + `${isEditMode ? estrutura.uri + "/" + id : estrutura.uri}`,
         params: {},
         data: dataToSend,
       };
@@ -602,7 +601,7 @@ const cadastro = () => {
     try {
       const body = {
         metodo: "get",
-        uri: "/prae/" + estrutura.uri + "/" + item,
+        uri: "/" + estrutura.uri + "/" + item,
         params: {},
         data: item,
       };
@@ -618,6 +617,9 @@ const cadastro = () => {
         toast.error(response.data.error.message, { position: "top-left" });
       } else {
         const beneficio = response.data;
+        // O backend registra o motivo de encerramento sempre que inativa o benefício
+        // (cancelamento manual ou vencimento), então ele indica que o benefício já está inativo
+        setBeneficioInativo(abertoComoInativo || !!beneficio.motivoEncerramento);
         setDadosPreenchidos({
           tipoBeneficioId: beneficio.tipoBeneficio?.id,
           valorBeneficio: beneficio.tipoBeneficio?.valorBeneficio,
@@ -626,13 +628,16 @@ const cadastro = () => {
           estudanteId: beneficio.estudantes?.id,
           parecerTermino: beneficio.parecerTermino,
           motivoEncerramento: beneficio.motivoEncerramento ?? "",
+          motivoEncerramentoDescricao: beneficio.motivoEncerramento
+            ? rotulosMotivoEncerramento[beneficio.motivoEncerramento] ?? beneficio.motivoEncerramento
+            : "Não informado",
         });
 
         setTipoBeneficioSelecionado(beneficio?.tipoBeneficio);
         pesquisarEstudante(beneficio?.estudantes?.id);
         pesquisarPagamentosEfetuados(
           beneficio?.tipoBeneficio?.id,
-          beneficio?.estudantes?.aluno?.id
+          beneficio?.estudantes?.id
         );
         buscarTermo(Number(id));
       }
@@ -644,37 +649,50 @@ const cadastro = () => {
     }
   };
 
+  // Descobre o tipo do arquivo pela assinatura binária, com a extensão do nome como reserva
+  // (DocumentoResponse traz só "nome" e "base64", sem o tipo)
+  const tipoDoArquivo = (bytes: Uint8Array, nome: string): string => {
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return "application/pdf"; // %PDF
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+    const extensao = nome.split(".").pop()?.toLowerCase();
+    if (extensao === "pdf") return "application/pdf";
+    if (extensao === "png") return "image/png";
+    if (extensao === "jpg" || extensao === "jpeg") return "image/jpeg";
+    return "application/octet-stream";
+  };
+
   const buscarTermo = async (id: number) => {
     const responseDocumentos = await generica({
       metodo: "get",
-      uri: `/prae/${estrutura.uri}/${id}/termo`,
+      uri: `/${estrutura.uri}/${id}/termo`,
       params: {},
       data: {},
     });
-    const docList =
-      responseDocumentos && Array.isArray(responseDocumentos.data)
-        ? responseDocumentos.data
-        : responseDocumentos?.data
+    if (!responseDocumentos || responseDocumentos.status < 200 || responseDocumentos.status >= 300) {
+      return;
+    }
+    const docList = Array.isArray(responseDocumentos.data)
+      ? responseDocumentos.data
+      : responseDocumentos.data
         ? [responseDocumentos.data]
         : [];
     const arquivosConvertidos = docList
       .map((doc: any): File | null => {
-        if (doc.base64) {
-          const bytes = atob(doc.base64);
-          const arr = new Uint8Array(bytes.length);
-          for (let i = 0; i < bytes.length; i++) {
-            arr[i] = bytes.charCodeAt(i);
+        if (!doc?.base64) return null;
+        try {
+          const binario = atob(doc.base64);
+          const bytes = new Uint8Array(binario.length);
+          for (let i = 0; i < binario.length; i++) {
+            bytes[i] = binario.charCodeAt(i);
           }
-          const blob = new Blob([arr], {
-            type:
-              doc.tipo ??
-              (doc.nome?.toLowerCase().endsWith(".pdf")
-                ? "application/pdf"
-                : "application/octet-stream"),
-          });
-          return new File([blob], doc.nome ?? "documento", { type: blob.type });
+          const nome = doc.nome ?? "termo";
+          const tipo = tipoDoArquivo(bytes, nome);
+          return new File([bytes], nome, { type: tipo });
+        } catch (error) {
+          console.error("Erro ao converter o termo:", error);
+          return null;
         }
-        return null;
       })
       .filter((f: File | null): f is File => f !== null);
     setDadosPreenchidos((prev: any) => ({
@@ -684,6 +702,10 @@ const cadastro = () => {
   };
 
   const abrirModalCancelamento = () => {
+    if (beneficioInativo) {
+      toast.info("Este benefício já está inativo.", { position: "top-left" });
+      return;
+    }
     setShowCancelModal(true);
   };
 
@@ -719,7 +741,7 @@ const cadastro = () => {
 
       const body = {
         metodo: "patch",
-        uri: `/prae/${estrutura.uri}/${id}/cancelar`, 
+        uri: `/${estrutura.uri}/${id}/cancelar`, 
         params: {},
         data: dataToSend,
       };
@@ -742,6 +764,7 @@ const cadastro = () => {
       } else if (response.data?.error) {
         toast.error(response.data.error.message, { position: "top-left" });
       } else {
+        setBeneficioInativo(true);
         Swal.fire({
           title: "Benefício cancelado com sucesso!",
           icon: "success",
@@ -770,16 +793,20 @@ const cadastro = () => {
     <main className="flex flex-wrap justify-center mx-auto">
       <div className="w-full md:w-11/12 lg:w-10/12 2xl:w-3/4 max-w-6xl p-4 pt-10 md:pt-12 md:pb-12">
         <Cabecalho dados={estrutura.cabecalho} />
-        {!dadosPreenchidos?.estudanteId && (
-          <>
-            <h2 className="text-3xl">Estudantes</h2>
-            <TabelaEstudantes
-              botoes={[]}
-              acoes={acoesEstudante}
-              dados={estudantes}
-              chamarFuncao={chamarFuncao}
-            />
-          </>
+        {!isEditMode && !estudanteSelecionado && (
+          <TabelaSelecaoPessoa
+            tipo="estudante"
+            onSelecionar={(estudante) => chamarFuncao("selecionarEstudante", estudante)}
+          />
+        )}
+        {estudanteSelecionado && (
+          <PessoaSelecionada
+            tipo="estudante"
+            pessoa={estudanteSelecionado}
+            titulo="Beneficiário"
+            onTrocar={isEditMode ? undefined : () => chamarFuncao("desselecionarEstudante")}
+            informacoes={isEditMode ? informacoesEstudante(estudanteSelecionado) : []}
+          />
         )}
         {pagamentosEfetuados.length > 0 && isEditMode && (
           <>
@@ -847,6 +874,12 @@ const cadastro = () => {
                       </option>
                     ))}
                   </select>
+                  {/* Aviso exibido só quando o gestor escolhe um motivo (e não ao abrir a página) */}
+                  {cancelamentoData.motivoEncerramento && (
+                    <p className="mt-2 text-sm text-yellow-700">
+                      Ao definir um motivo de encerramento, o benefício será finalizado.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex justify-end space-x-3">

@@ -7,10 +7,12 @@ import IconButton from "@mui/material/IconButton";
 import Modal from "@/components/Modal/Modal";
 import { useAuthService } from "../authentication/auth.hook";
 import { generica } from "@/utils/api";
+import { useAuth } from "@/components/AuthProvider/AuthProvider";
 
 export default function HomePage() {
   const router = useRouter();
   const auth = useAuthService();
+  const { session } = useAuth();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isAluno, setisAluno] = useState<boolean>(false);
   const [notification, setNotification] = useState<{
@@ -68,6 +70,8 @@ export default function HomePage() {
       route: "/gestao-acesso",
       description: "Acesse o módulo de Gestão de Acesso",
       image: "/assets/brasaoUfapeCol.png",
+      // Usuários, gestores, cursos e etnias: só administrador e gestor
+      roles: ["administrador", "gestor"],
     },
     {
       id: "prae",
@@ -75,22 +79,14 @@ export default function HomePage() {
       route: "/prae",
       description: "Acesse o módulo Prae",
       image: "/assets/brasaoUfapeCol.png",
-    },
-    {
-      id: "gestao-editais",
-      name: "Editais",
-      route: "/gestao-edital",
-      description: "Acesse o módulo de Editais",
-      image: "/assets/brasaoUfapeCol.png",
-    },
-    {
-      id: "gestao-extra-sisu",
-      name: "Extra Sisu",
-      route: "/gestao-extra-sisu",
-      description: "Acesse o módulo Extra Sisu",
-      image: "/assets/brasaoUfapeCol.png",
-    },
+      roles: ["administrador", "gestor", "profissional", "estudante"],
+    }
   ];
+
+  // Módulos que o perfil do usuário pode acessar
+  const modulosPermitidos = allModules.filter((mod) =>
+    mod.roles.some((role) => session?.roles?.includes(role))
+  );
 
   // Favoritar/Desfavoritar
   const togglePin = (moduleId: string) => {
@@ -102,7 +98,7 @@ export default function HomePage() {
   };
 
   // Filtra os módulos pela busca
-  const filteredModules = allModules.filter((mod) => {
+  const filteredModules = modulosPermitidos.filter((mod) => {
     const term = searchTerm.toLowerCase();
     return (
       mod.name.toLowerCase().includes(term) ||

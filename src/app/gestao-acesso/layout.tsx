@@ -1,7 +1,7 @@
 import React from "react";
 import { Metadata } from "next";
 import ClientWrapper from "@/components/AuthProvider/ClientWrapper";
-import { School, PendingActions, Groups2, Diversity3, AccountCircleOutlined, House, Book, Summarize, HowToReg, AssignmentInd } from "@mui/icons-material";
+import { School, PendingActions, Groups2, Diversity3, AccountCircleOutlined, House, Book, Summarize, HowToReg, AssignmentInd, ManageAccounts, Badge } from "@mui/icons-material";
 import { InternalLayoutConfig } from "@/types/InternalLayoutConf";
 
 
@@ -58,42 +58,24 @@ export default function EfrotasLayout({ children }: { children: React.ReactNode 
           label: "Cursos",
           route: "/gestao-acesso/cursos",
           icon: <Book fontSize="small" className="text-white" />,
-          roles: ["administrador"],
-        },
-        {
-          label: "Minhas Solicitações",
-          route: "/gestao-acesso/solicitacoes",
-          icon: <PendingActions fontSize="small" className="text-white" />,
-          roles: ["aluno", "professor", "visitante", "tecnico", "gestor"],
-        },
-        {
-          label: "Gerenciar Solicitações",
-          route: "/gestao-acesso/solicitacoes",
-          icon: <PendingActions fontSize="small" className="text-white" />,
-          roles: ["administrador"],
-        },
-        {
-          label: "Tipos de Unidades Administrativas",
-          route: "/gestao-acesso/tipo-unidade-administrativa",
-          icon: <Summarize fontSize="small" className="text-white" />,
-          roles: ["administrador"],
-        },
-        {
-          label: "Unidades Administrativas",
-          route: "/gestao-acesso/unidades-administrativas",
-          icon: <School fontSize="small" className="text-white" />,
-          roles: ["administrador"],
-        },
-        {
-          label: "Minhas Unidades Administrativas",
-          route: "/gestao-acesso/minhas-unidades",
-          icon: <Summarize fontSize="small" className="text-white" />,
-          roles: ["gestor"]
+          roles: ["administrador", "gestor"],
         },
         {
           label: "Usuários",
           route: "/gestao-acesso/usuarios",
           icon: <Groups2 fontSize="small" className="text-white" />,
+          roles: ["administrador"],
+        },
+        {
+          label: "Gestores",
+          route: "/gestao-acesso/gestores",
+          icon: <ManageAccounts fontSize="small" className="text-white" />,
+          roles: ["administrador"],
+        },
+        {
+          label: "Profissionais",
+          route: "/gestao-acesso/profissionais",
+          icon: <Badge fontSize="small" className="text-white" />,
           roles: ["administrador"],
         },
         {

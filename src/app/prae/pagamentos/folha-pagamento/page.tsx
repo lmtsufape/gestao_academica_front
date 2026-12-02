@@ -11,9 +11,7 @@ import Swal from "sweetalert2";
 interface Pagamento {
   id: string;
   estudantes: {
-    aluno: {
-      nome: string;
-    };
+    nome: string;
   };
   tipoBeneficio: {
     tipo: string;
@@ -91,7 +89,7 @@ const PageLista = () => {
       colunas: [
         {
           nome: "Nome",
-          chave: "estudantes.aluno.nome",
+          chave: "estudantes.nome",
           tipo: "texto",
           pesquisar: true,
         },
@@ -140,7 +138,7 @@ const PageLista = () => {
     try {
       const response = await generica({
         metodo: "get",
-        uri: "/prae/beneficio/pendentes",
+        uri: "/beneficio/pendentes",
         params: params || {},
         data: {},
       });
@@ -190,7 +188,7 @@ const PageLista = () => {
         const fim = item.fimBeneficio ? new Date(item.fimBeneficio) : null;
         return {
           id: item.id,
-          nome: item.estudantes?.aluno?.nome || "Nome não disponível",
+          nome: item.estudantes?.nome || "Nome não disponível",
           valor: item.valorPagamento || 0,
           tipo: item.tipoBeneficio?.tipo || "Tipo não disponível",
           fimBeneficio: fim,
@@ -234,7 +232,7 @@ const PageLista = () => {
       try {
         const response = await generica({
           metodo: "delete",
-          uri: `/prae/${estrutura.uri}/${item.id}`,
+          uri: `/${estrutura.uri}/${item.id}`,
           params: {},
           data: {},
         });

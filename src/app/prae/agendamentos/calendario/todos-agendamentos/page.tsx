@@ -31,7 +31,7 @@ const estrutura: any = {
       { nome: 'Agendamento por Aluno', chave: 'adicionar', bloqueado: false }, //nome(string),chave(string),bloqueado(booleano)
     ],
     colunas: [ //colunas da tabela
-      { nome: "Nome", chave: "estudante.aluno.nome", tipo: "texto", selectOptions: null, sort: false, pesquisar: true },
+      { nome: "Nome", chave: "estudante.nome", tipo: "texto", selectOptions: null, sort: false, pesquisar: true },
       { nome: "Tipo de Atendimento", chave: "tipoAtendimento", tipo: "texto", selectOptions: null, sort: false, pesquisar: true }, //nome(string),chave(string),tipo(text,select),selectOpcoes([{chave:string, valor:string}]),pesquisar(booleano)
       { nome: "Dia de Atendimento", chave: "data", tipo: "texto", selectOptions: null, sort: false, pesquisar: true }, //nome(string),chave(string),tipo(text,select),selectOpcoes([{chave:string, valor:string}]),pesquisar(booleano)
       { nome: "Horário", chave: "vaga.horaInicio", tipo: "array", selectOptions: null, sort: false, pesquisar: false },
@@ -72,7 +72,7 @@ const PageLista = () => {
     try {
       let body = {
         metodo: 'get',
-        uri: '/prae/' + estrutura.uri,
+        uri: '/' + estrutura.uri,
         params: params != null ? params : { size: 10, page: 0 },
         data: {}
       };
@@ -129,7 +129,7 @@ const PageLista = () => {
       try {
         const body = {
           metodo: 'post',
-          uri: '/prae/' + estrutura.uri + '/' + item.id + '/cancelar',
+          uri: '/' + estrutura.uri + '/' + item.id + '/cancelar',
           params: {},
           data: {}
         };
